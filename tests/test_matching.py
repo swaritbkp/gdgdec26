@@ -33,3 +33,12 @@ def test_pick_model():
     names = ["models/gemini-2.5-flash", "models/gemini-3.0-flash", "models/gemini-3.0-flash-lite",
              "models/gemini-3.5-flash-preview-05", "models/gemini-3.0-pro", "models/gemini-3.0-flash-image"]
     assert pick_model(names) == "gemini-3.0-flash"
+
+
+def test_response_guardrails():
+    from app.agents import grounded, unsafe_output
+    assert unsafe_output("call me at +91 98765 43210")
+    assert unsafe_output("visit https://evil.example")
+    assert not unsafe_output("Walk 20 minutes after lunch")
+    assert grounded("Morning runs", "run 3 mornings a week")
+    assert not grounded("Buy crypto now", "read more books")

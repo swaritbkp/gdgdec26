@@ -6,9 +6,10 @@
 <body><div class="wall">
 <section class="left"><h1>🐱 <span id="appName">Whisker Pact</span> 🌸</h1><div class="yr">✨ New Year 2027 ✨</div><div class="tag">Two strangers, one pact.</div>
 <div class="qr"><img src="/api/qr.svg" alt="Scan to join"></div><div class="url" id="url"></div>
-<div class="count"><span id="count">0</span><small id="arriving">kasams</small></div><div class="room" id="room"></div></section>
+<div class="count"><span id="count">0</span><small id="arriving">kasams</small></div><div class="room" id="room"></div><div class="guard" id="guard" hidden></div></section>
 <section class="right" id="right"></section></div>
-<div class="host" id="host" hidden><button class="go" id="bPact">Pact the room</button><button id="bSeed">Seed 12</button><button id="bReset">Reset</button></div>
+<div class="host" id="host" hidden><button class="go" id="bPact">Pact the room</button><button id="bSeed">Seed 12</button><button id="bStats">Stats</button><button id="bReset">Reset</button></div>
+<div class="stats" id="stats" hidden></div>
 <div class="pacting" id="pacting" hidden>🐱 Pairing the room… 🎉</div>
 <div class="toast" id="toast" hidden></div>
 <script>
@@ -23,6 +24,7 @@ function animateCount(to){const from=shownCount;shownCount=to;const t0=performan
   (function step(t){const k=Math.min(1,(t-t0)/500);$("#count").textContent=Math.round(from+(to-from)*k);if(k<1)requestAnimationFrame(step)})(t0)}
 function render(s){$("#appName").textContent=s.app_name;document.title=s.app_name+" wall";$("#room").textContent=s.name;animateCount(s.count);
   $("#arriving").textContent=s.arriving?`kasams · +${s.arriving} arriving`:(s.count===1?"kasam":"kasams");$("#pacting").hidden=!s.pacting;
+  $("#guard").hidden=!s.hidden;$("#guard").textContent=`🛡️ ${s.hidden} kept off the wall by guardrails`;
   if(s.pairs){const fresh=!pairsShown;pairsShown=true;
     $("#right").innerHTML=(s.insight?`<div class="insight">${esc(s.insight)}</div>`:"")+`<div class="pairs">`+
     s.pairs.map((p,i)=>`<div class="pt" style="background:${p.color};color:${p.text};animation-delay:${fresh?i*90:0}ms"><div class="pc">🐾 ${esc(p.code)}</div><div class="pn">${p.names.map(esc).join(" + ")}</div><div>${p.labels.map(esc).join(" · ")}</div><div style="margin-top:6px;font-weight:700">${esc(p.shared_first_step)}</div></div>`).join("")+`</div>`;return}
@@ -38,5 +40,18 @@ async function host(btn,path,label){btn.disabled=true;try{const r=await fetch(pa
   catch(e){toast("No connection")}finally{btn.disabled=false;v=0;poll()}}
 $("#bPact").onclick=e=>host(e.target,"/api/pact","Pact");$("#bSeed").onclick=e=>host(e.target,"/api/seed","Seed");
 $("#bReset").onclick=e=>{if(confirm("Reset the room? Everyone's entries are wiped."))host(e.target,"/api/reset","Reset")};
+let statsTimer=null;
+async function loadStats(){try{const r=await fetch("/api/stats",{headers:{"X-Host-Key":KEY},cache:"no-store"});if(!r.ok)return;const d=await r.json(),g=d.gemini,L=d.latency||{};
+  const p=k=>L[k]&&L[k].p95_ms!=null?L[k].p95_ms+" ms":"–";
+  $("#stats").innerHTML=`<b>Live stats</b><table>
+  <tr><td>People / hidden</td><td>${d.room.people} / ${d.room.hidden}</td></tr>
+  <tr><td>Gemini model · prompts</td><td>${g.mock?"sample mode":esc(g.model)} · ${esc(d.prompt_version)}</td></tr>
+  <tr><td>Gemini calls ok / fail</td><td>${g.ok} / ${g.fail}${g.circuit_open?" · breaker open":""}</td></tr>
+  <tr><td>Fallback pairings</td><td>${g.fallbacks}</td></tr>
+  <tr><td>p95 join · state · Gemini</td><td>${p("/api/join")} · ${p("/api/state")} · ${p("gemini")}</td></tr>
+  <tr><td>Tokens in / out</td><td>${g.tokens_in} / ${g.tokens_out}</td></tr>
+  <tr><td>Est. cost room · person</td><td>$${g.est_cost_usd} · $${g.est_cost_per_person_usd}</td></tr>
+  <tr><td>Rate limited · guarded replies</td><td>${d.counters.rate_limited||0} · ${d.counters.response_guarded||0}</td></tr></table>`}catch(e){}}
+$("#bStats").onclick=()=>{const el=$("#stats");el.hidden=!el.hidden;clearInterval(statsTimer);if(!el.hidden){loadStats();statsTimer=setInterval(loadStats,3000)}};
 poll();setInterval(poll,2000);
 </script></body></html>

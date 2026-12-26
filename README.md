@@ -12,3 +12,6 @@ Start: open this folder in Claude Code and say "Read CLAUDE.md and run /build". 
 Free-tier keys have per-minute limits; tagging is batched (one call every 4 s at most) and pairing is one call, so a room of 60 is fine.
 
 Keep the repo local or private. Nothing here is meant to be public.
+
+## Security, observability, scale
+See docs/GOVERN_SCALE.md: guardrails (input, injection, response, grounding), versioned agents, JSON logs + host stats, circuit breaker, store interface, cost per room.

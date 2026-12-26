@@ -19,3 +19,11 @@ TAG_BATCH = 25
 
 def mock() -> bool:
     return _env("GEMINI_MOCK", "0") == "1" or not _env("GEMINI_API_KEY")
+
+JOIN_PER_MIN = int(_env("JOIN_PER_MIN", "120"))      # per client IP; venue Wi-Fi shares one IP, so keep generous
+COACH_PER_MIN = int(_env("COACH_PER_MIN", "60"))     # sharpen / plan / rescue per client IP
+PRICE_IN_PER_M = float(_env("GEMINI_PRICE_IN_PER_M", "0.30"))    # USD per 1M input tokens (estimate; set to your model's price)
+PRICE_OUT_PER_M = float(_env("GEMINI_PRICE_OUT_PER_M", "2.50"))  # USD per 1M output tokens (estimate)
+BREAKER_FAILS = 3
+BREAKER_COOLDOWN_S = 60.0
+PROMPT_VERSION = _env("PROMPT_VERSION", "v1")  # prompts/<version>/*.md; logged with every Gemini call

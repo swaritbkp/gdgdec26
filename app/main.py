@@ -32,20 +32,9 @@ STATIC = ROOT / "static"
 BAD = re.compile(r"\S+@\S+|\+?\d[\d\s-]{7,}|https?://|www\.", re.IGNORECASE)
 CODES = [f"{a}{n}" for a in "ABCDEFGHJK" for n in range(1, 10)]
 
-ROOM: dict = {}
-LOCK = asyncio.Lock()
-
-
-def reset_room() -> None:
-    ROOM.clear()
-    ROOM.update({"entries": {}, "groups": None, "insight": None, "version": 1, "pacting": False, "late": set()})
-
-
-reset_room()
-
-
-def bump() -> None:
-    ROOM["version"] += 1
+from app.guard import CONTACT, LIMITER, SECURITY_HEADERS, client_ip, screen
+from app.obs import METRICS, jlog
+from app.store import LOCK, ROOM, bump, reset_room
 
 
 def _group_payload(i: int, g: Group) -> dict:
@@ -76,7 +65,9 @@ async def tag_pending() -> None:
             e = ROOM["entries"].get(it.id)
             if e is not None and e.get("tag") is None:
                 e["tag"] = {"ok": it.ok, "theme": it.theme.value, "short_label": it.short_label,
-                            "gives": it.gives, "needs": it.needs}
+                            "gives": it.gives, "needs": it.needs, "reason": None if it.ok else "model"}
+                if not it.ok:
+                    METRICS.inc("hidden_model")
         bump()
 
 
@@ -99,6 +90,35 @@ async def lifespan(_app):
 app = FastAPI(title=config.APP_NAME, lifespan=lifespan)
 
 
+@app.middleware("http")
+async def observe(request: Request, call_next):
+    rid = request.headers.get("x-request-id") or uuid.uuid4().hex[:12]
+    t = time.time()
+    try:
+        resp = await call_next(request)
+    except Exception:
+        METRICS.inc("http_5xx")
+        jlog("request", rid=rid, path=request.url.path, status=500)
+        raise
+    ms = (time.time() - t) * 1000
+    path = request.url.path
+    route = path if path.startswith("/api/") or path in ("/", "/wall", "/healthz") else "static"
+    METRICS.observe(route, ms)
+    METRICS.inc(f"http_{resp.status_code // 100}xx")
+    for k, v in SECURITY_HEADERS.items():
+        resp.headers.setdefault(k, v)
+    resp.headers["X-Request-Id"] = rid
+    if route not in ("/api/state", "/api/me", "static") or resp.status_code >= 400:
+        jlog("request", rid=rid, method=request.method, path=path, status=resp.status_code, ms=round(ms, 1))
+    return resp
+
+
+def limit(request: Request, bucket: str, per_min: int) -> None:
+    if not LIMITER.allow(bucket, client_ip(request), per_min):
+        METRICS.inc("rate_limited")
+        raise HTTPException(429, "Slow down a little and try again in a minute")
+
+
 def require_host(key: str | None) -> None:
     if not config.HOST_KEY or not key or not hmac.compare_digest(key, config.HOST_KEY):
         raise HTTPException(401, "Host key needed")
@@ -107,27 +127,36 @@ def require_host(key: str | None) -> None:
 @app.get("/healthz")
 def healthz():
     from app import gemini as g
-    return {"ok": True, "model": g._model_cache or config.GEMINI_MODEL, "mock": config.mock(), "entries": len(ROOM["entries"])}
+    return {"ok": True, "prompt_version": config.PROMPT_VERSION, "model": g._model_cache or config.GEMINI_MODEL, "mock": config.mock(), "entries": len(ROOM["entries"])}
 
 
 @app.post("/api/join")
-async def join(body: JoinIn):
+async def join(body: JoinIn, request: Request = None):
+    if request is not None:
+        limit(request, "join", config.JOIN_PER_MIN)
     name, kasam = body.name.strip(), " ".join(body.kasam.split())
     if not 1 <= len(name) <= 20:
         raise HTTPException(400, "First name, 1 to 20 letters")
     if not 3 <= len(kasam) <= 120:
         raise HTTPException(400, "Kasam needs 3 to 120 characters")
-    if BAD.search(name) or BAD.search(kasam):
+    if CONTACT.search(name) or CONTACT.search(kasam):
         raise HTTPException(400, "No emails, phone numbers or links please")
     async with LOCK:
         if len(ROOM["entries"]) >= config.MAX_ENTRIES:
             raise HTTPException(429, "The room is full")
         eid = uuid.uuid4().hex[:10]
-        ROOM["entries"][eid] = {"id": eid, "name": name, "kasam": kasam, "tag": None,
+        reason = screen(name + " " + kasam)
+        tag = None
+        if reason:
+            tag = {"ok": False, "theme": "Mind", "short_label": "", "gives": "", "needs": "", "reason": reason}
+            METRICS.inc(f"hidden_{reason}")
+            jlog("guardrail", action="hidden", reason=reason)
+        ROOM["entries"][eid] = {"id": eid, "name": name, "kasam": kasam, "tag": tag,
                                 "created_at": datetime.now(timezone.utc).isoformat()}
-        if ROOM["groups"]:
+        if ROOM["groups"] and not reason:
             add_late(ROOM["groups"], eid)
             ROOM["late"].add(eid)
+        METRICS.inc("joins")
         bump()
     return {"id": eid}
 
@@ -137,7 +166,8 @@ def me(id: str = ""):
     e = ROOM["entries"].get(id)
     if not e:
         raise HTTPException(404, "Not in this room. Join again.")
-    out = {"entry": {"name": e["name"], "kasam": e["kasam"]}, "pact": None, "app_name": config.APP_NAME}
+    hidden = bool(e.get("tag") and not e["tag"]["ok"])
+    out = {"entry": {"name": e["name"], "kasam": e["kasam"]}, "pact": None, "app_name": config.APP_NAME, "hidden": hidden}
     for i, g in enumerate(ROOM["groups"] or []):
         if id in g.ids:
             p = _group_payload(i, g)
@@ -157,6 +187,7 @@ def state(v: int = 0):
     cards = [{"id": e["id"], "name": e["name"], "short_label": e["tag"]["short_label"], "theme": e["tag"]["theme"]}
              for e in entries if e.get("tag") and e["tag"]["ok"]]
     arriving = sum(1 for e in entries if e.get("tag") is None)
+    hidden = sum(1 for e in entries if e.get("tag") and not e["tag"]["ok"])
     pairs = None
     if ROOM["groups"]:
         pairs = []
@@ -165,7 +196,7 @@ def state(v: int = 0):
             p.pop("ids")
             pairs.append(p)
     return {"changed": True, "v": ROOM["version"], "app_name": config.APP_NAME, "name": config.ROOM_NAME,
-            "count": len(cards) + arriving, "arriving": arriving, "cards": cards,
+            "count": len(cards) + arriving, "arriving": arriving, "hidden": hidden, "cards": cards,
             "insight": ROOM["insight"], "pairs": pairs, "pacting": ROOM["pacting"]}
 
 
@@ -211,10 +242,12 @@ async def pact(x_host_key: str | None = Header(default=None)):
         pass
     if groups is None:
         groups, source = fallback_pairs(entries), "fallback"
+        METRICS.inc("fallback")
+    METRICS.inc("pacts")
     async with LOCK:
         ROOM["groups"], ROOM["insight"], ROOM["pacting"] = groups, insight, False
         bump()
-    log.info("pact source=%s groups=%d ms=%d", source, len(groups), (time.time() - t) * 1000)
+    jlog("pact", source=source, groups=len(groups), people=len(ids), ms=round((time.time() - t) * 1000))
     return {"pairs": [{"code": _group_payload(i, g)["code"], "size": len(g.ids)} for i, g in enumerate(groups)],
             "source": source, "insight": insight}
 
@@ -226,6 +259,24 @@ async def seed(x_host_key: str | None = Header(default=None)):
     for name, kasam in rows:
         await join(JoinIn(name=name, kasam=kasam))
     return {"seeded": len(rows)}
+
+
+@app.get("/api/stats")
+def stats(x_host_key: str | None = Header(default=None)):
+    require_host(x_host_key)
+    from app import gemini as g
+    snap = METRICS.snapshot(config.PRICE_IN_PER_M, config.PRICE_OUT_PER_M)
+    people = len(ROOM["entries"])
+    snap["room"] = {"people": people, "hidden": sum(1 for e in ROOM["entries"].values() if e.get("tag") and not e["tag"]["ok"]),
+                    "groups": len(ROOM["groups"] or [])}
+    from app.agents import describe
+    snap["agents"] = describe()
+    snap["prompt_version"] = config.PROMPT_VERSION
+    snap["gemini"]["model"] = g._model_cache or config.GEMINI_MODEL
+    snap["gemini"]["mock"] = config.mock()
+    snap["gemini"]["circuit_open"] = g.breaker_open()
+    snap["gemini"]["est_cost_per_person_usd"] = round(snap["gemini"]["est_cost_usd"] / people, 6) if people else 0
+    return snap
 
 
 @app.post("/api/reset")
@@ -253,14 +304,17 @@ class RescueIn(BaseModel):
 
 def _clean_kasam(k: str) -> str:
     k = " ".join(k.split())
-    if not 3 <= len(k) <= 120 or BAD.search(k):
+    if not 3 <= len(k) <= 120 or CONTACT.search(k):
         raise HTTPException(400, "Kasam needs 3 to 120 characters, no contact details")
     return k
 
 
 @app.post("/api/sharpen")
-async def sharpen_ep(body: KasamIn):
+async def sharpen_ep(body: KasamIn, request: Request):
+    limit(request, "coach", config.COACH_PER_MIN)
     k = _clean_kasam(body.kasam)
+    if screen(k):
+        raise HTTPException(400, "Let's keep it to a personal resolution")
     try:
         return (await coach.sharpen(k)).model_dump()
     except ModelError:
@@ -274,12 +328,15 @@ FALLBACK_PLAN = Plan(days=["Pick the exact time and place, and set an alarm", "D
 
 
 @app.post("/api/plan")
-async def plan_ep(body: PlanIn):
+async def plan_ep(body: PlanIn, request: Request):
+    limit(request, "coach", config.COACH_PER_MIN)
     e = ROOM["entries"].get(body.id)
     if not e:
         raise HTTPException(404, "Not in this room")
     if e.get("plan"):
         return e["plan"]
+    if e.get("tag") and not e["tag"]["ok"]:
+        raise HTTPException(400, "Let's keep it to a personal resolution")
     try:
         p = (await coach.plan(e["kasam"])).model_dump()
     except ModelError:
@@ -289,8 +346,11 @@ async def plan_ep(body: PlanIn):
 
 
 @app.post("/api/rescue")
-async def rescue_ep(body: RescueIn):
+async def rescue_ep(body: RescueIn, request: Request):
+    limit(request, "coach", config.COACH_PER_MIN)
     k = _clean_kasam(body.kasam)
+    if screen(k + " " + body.step):
+        raise HTTPException(400, "Let's keep it to a personal resolution")
     step = " ".join(body.step.split())[:120]
     try:
         return (await coach.rescue(k, step)).model_dump()

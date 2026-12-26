@@ -7,3 +7,4 @@
 - live smoke (run in browser): reset 200, qr svg, seed 12, 3 joins, bad join 400, pact without key 401, pact 7 groups (one trio), state 15, me shows colour+buddies, reset 200
 - load: local 60 phones x 30 s: 0 errors, p95 16 ms. Live from one browser: 0 errors (latency figure not meaningful: one browser caps parallel connections)
 - features: sharpen kasam, 7-day plan (+ per-day .ics), daily check-in + streak (on phone only), tell my buddy + pact card PNG share, bad-day rescue; pact persists on phone after room reset. 34 tests green.
+- guardrails/obs/scale: guard.py (CSP etc, rate limits, injection+abuse screen), agents.py (versioned prompts v1, response guardrails, grounding), obs.py (JSON logs, /api/stats, cost), store.py, circuit breaker; wall guardrail counter + host Stats panel; 40 tests

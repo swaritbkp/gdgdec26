@@ -99,3 +99,9 @@ textarea{min-height:92px;resize:none}
 .bigbtn.main{background:linear-gradient(90deg,var(--mint),#4fd1c5);color:#fff;border:0}
 .rescue{background:#fff6d6;border-radius:14px;padding:12px;margin-top:10px;font-weight:700}
 .mini{font-size:14px;color:var(--ink2);margin-top:6px}
+
+.guard{font-size:22px;font-weight:800;color:#1b8a73;background:#e9fbf6;border-radius:999px;padding:6px 14px}
+.stats{position:fixed;right:16px;bottom:70px;background:#fff;border:2px solid var(--line);border-radius:18px;padding:14px 16px;font-size:16px;z-index:35;box-shadow:0 14px 40px #2b1d3a22;min-width:380px}
+.stats table{border-collapse:collapse;margin-top:6px;width:100%}
+.stats td{padding:3px 6px;border-bottom:1px solid #f4e4ec}
+.stats td:last-child{text-align:right;font-weight:800}
