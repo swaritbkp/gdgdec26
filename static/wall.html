@@ -19,7 +19,7 @@ const KEY=sessionStorage.getItem("wp_host");if(KEY)$("#host").hidden=false;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,3500)}
 fetch("/api/join-url").then(r=>r.json()).then(d=>$("#url").textContent=d.url.replace(/^https?:\/\//,"").replace(/\/$/,""));
-let v=0,shownCount=0,pairsShown=false;
+let v=0,shownCount=0,pairsShown=false;const seen=new Set();
 function animateCount(to){const from=shownCount;shownCount=to;const t0=performance.now();
   (function step(t){const k=Math.min(1,(t-t0)/500);$("#count").textContent=Math.round(from+(to-from)*k);if(k<1)requestAnimationFrame(step)})(t0)}
 function render(s){$("#appName").textContent=s.app_name;document.title=s.app_name+" wall";$("#room").textContent=s.name;animateCount(s.count);
@@ -28,12 +28,12 @@ function render(s){$("#appName").textContent=s.app_name;document.title=s.app_nam
   if(s.pairs){const fresh=!pairsShown;pairsShown=true;
     $("#right").innerHTML=(s.insight?`<div class="insight">${esc(s.insight)}</div>`:"")+`<div class="pairs">`+
     s.pairs.map((p,i)=>`<div class="pt" style="background:${p.color};color:${p.text};animation-delay:${fresh?i*90:0}ms"><div class="pc">🐾 ${esc(p.code)}</div><div class="pn">${p.names.map(esc).join(" + ")}</div><div>${p.labels.map(esc).join(" · ")}</div><div style="margin-top:6px;font-weight:700">${esc(p.shared_first_step)}</div></div>`).join("")+`</div>`;return}
-  pairsShown=false;
+  pairsShown=false;if(!s.count)seen.clear();
   if(!s.cards.length){$("#right").innerHTML=`<div class="empty"><div class="big">😺🌷</div><h2>${s.count?"Sorting the first kasams…":"Be the first kasam"}</h2><p>Scan the QR. First name and one resolution for 2027.</p></div>`;return}
   const by={};TH.forEach(t=>by[t]=[]);s.cards.forEach(c=>(by[c.theme]||by.Mind).push(c));
   const cols=TH.filter(t=>by[t].length).slice(0,8),per=cols.length>4?3:6;
   $("#right").innerHTML=`<div class="cols" style="grid-template-columns:repeat(${Math.min(4,cols.length)},1fr)">`+cols.map(t=>`<div class="col"><h3>${t} <span class="muted">${by[t].length}</span></h3>`+
-    by[t].slice(-per).reverse().map(c=>`<div class="kc">${esc(c.short_label)}<b>${esc(c.name)}</b></div>`).join("")+`</div>`).join("")+`</div>`}
+    by[t].slice(-per).reverse().map(c=>{const n=!seen.has(c.id);seen.add(c.id);return `<div class="kc${n?" new":""}">${esc(c.short_label)}<b>${esc(c.name)}</b></div>`}).join("")+`</div>`).join("")+`</div>`}
 async function poll(){try{const s=await (await fetch("/api/state?v="+v,{cache:"no-store"})).json();if(s.changed){v=s.v;render(s)}}catch(e){}}
 async function host(btn,path,label){btn.disabled=true;try{const r=await fetch(path,{method:"POST",headers:{"X-Host-Key":KEY}});const d=await r.json().catch(()=>({}));
   if(!r.ok)toast(d.detail||label+" failed");else if(d.source==="fallback")toast("Paired with the backup matcher");else if(d.seeded)toast("Added "+d.seeded+" demo kasams")}

@@ -49,19 +49,20 @@ textarea{min-height:92px;resize:none}
 /* wall (projector) */
 .wall{display:grid;grid-template-columns:40% 60%;height:100vh;overflow:hidden}
 .left{padding:4vh 2.5vw 3vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.6vh;background:#ffffffa8;border-right:3px dashed var(--rose2)}
-.left h1{font-size:60px;font-weight:900;text-align:center;line-height:1.05}
+.left h1{font-size:clamp(34px,3.2vw,60px);font-weight:900;text-align:center;line-height:1.05;white-space:nowrap}
 .left .tag{font-size:28px;color:var(--ink2);text-align:center}
 .yr{font-size:30px;font-weight:900;background:linear-gradient(90deg,var(--gold),var(--rose),var(--mint));-webkit-background-clip:text;background-clip:text;color:transparent}
-.qr{background:#fff;padding:14px;border-radius:24px;height:42vh;aspect-ratio:1;box-shadow:0 14px 40px #ff5d8f33;border:4px solid var(--rose2)}
+.qr{background:#fff;padding:14px;border-radius:24px;height:38vh;aspect-ratio:1;box-shadow:0 14px 40px #ff5d8f33;border:4px solid var(--rose2)}
 .qr img{width:100%;height:100%}
 .url{font-size:24px;color:var(--rose);font-weight:800;word-break:break-all;text-align:center}
-.count{font-size:96px;font-weight:900;line-height:1;text-align:center}
+.count{font-size:clamp(56px,8vh,96px);font-weight:900;line-height:1;text-align:center}
 .count small{display:block;font-size:28px;font-weight:700;color:var(--ink2)}
 .left .room{font-size:24px;color:var(--ink2)}
 .right{padding:4vh 1.5vw 2vh;overflow:hidden}
 .cols{display:grid;grid-template-columns:repeat(4,1fr);gap:1.2vw;height:100%}
 .col h3{font-size:30px;margin-bottom:1vh;color:var(--rose);font-weight:900}
-.kc{background:#fff;border:2px solid var(--line);border-radius:16px;padding:10px 12px;margin-bottom:1vh;font-size:26px;font-weight:700;animation:f .35s ease;box-shadow:0 6px 16px #2b1d3a0f}
+.kc{background:#fff;border:2px solid var(--line);border-radius:16px;padding:10px 12px;margin-bottom:1vh;font-size:26px;font-weight:700;box-shadow:0 6px 16px #2b1d3a0f}
+.kc.new{animation:f .35s ease}
 .kc b{display:block;font-size:20px;color:var(--ink2);font-weight:700}
 @keyframes f{from{opacity:0;transform:translateY(8px)}to{opacity:1}}
 .insight{font-size:40px;font-weight:900;margin-bottom:2vh}
