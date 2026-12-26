@@ -130,3 +130,9 @@ def test_no_kasam_in_logs(client, caplog):
     join(client, "Secret", "very private kasam text")
     tag_now()
     assert "very private kasam text" not in caplog.text
+
+
+def test_hidden_overlays_never_block_clicks():
+    from pathlib import Path
+    css = Path("static/app.css").read_text()
+    assert "[hidden]{display:none!important}" in css.replace(" ", "")
