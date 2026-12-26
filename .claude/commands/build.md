@@ -1,0 +1,1 @@
+Run docs/TASKS.md Gate 0 to Gate 4 in order, following the loop in CLAUDE.md. After each gate: scripts/verify.sh, commit "gate N: ...", one line in BUILD_LOG.md. No STRETCH until Gate 4 smoke is green. Report both URLs (join and wall) at the end.

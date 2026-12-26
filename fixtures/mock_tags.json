@@ -1,0 +1,10 @@
+{"rules": [
+  ["run|gym|walk|yoga|fit|exercise|steps", "Body", "steady exercise habit", "a morning nudge"],
+  ["sleep|bed|11|early|wake", "Sleep", "early mornings", "a bedtime check-in"],
+  ["phone|scroll|instagram|focus|deep work|screen", "Focus", "focus tricks", "someone to report to"],
+  ["read|book|learn|course|study", "Mind", "book suggestions", "a reading buddy"],
+  ["water|sugar|junk|cook|eat|tea", "Food", "simple home habits", "a daily reminder"],
+  ["save|money|budget|invest|spend", "Money", "a saving routine", "someone to keep honest"],
+  ["call|family|mom|dad|friend|people", "People", "warm check-ins", "a weekly reminder"],
+  ["guitar|paint|write|build|code|draw|ship", "Craft", "maker energy", "a deadline partner"]
+], "default": ["Mind", "a fresh view", "a check-in partner"]}
