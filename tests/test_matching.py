@@ -26,3 +26,10 @@ def test_validate_rejects_missing_and_dupes():
 def test_add_late_smallest():
     gs = [Group(ids=["a", "b", "c"], why="", shared_first_step=""), Group(ids=["d", "e"], why="", shared_first_step="")]
     assert add_late(gs, "z") == 1
+
+
+def test_pick_model():
+    from app.gemini import pick_model
+    names = ["models/gemini-2.5-flash", "models/gemini-3.0-flash", "models/gemini-3.0-flash-lite",
+             "models/gemini-3.5-flash-preview-05", "models/gemini-3.0-pro", "models/gemini-3.0-flash-image"]
+    assert pick_model(names) == "gemini-3.0-flash"

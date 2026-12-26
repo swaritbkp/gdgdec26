@@ -39,12 +39,42 @@ def _clip(s: str, n: int) -> str:
     return s if len(s) <= n else s[: n - 1].rstrip() + "…"
 
 
+_model_cache: str | None = None
+SKIP = ("lite", "image", "tts", "live", "audio", "embedding", "thinking", "exp", "preview", "8b")
+
+
+def pick_model(names: list[str]) -> str | None:
+    """Newest stable text 'flash' model from a list of model names."""
+    def ver(n: str):
+        m = re.search(r"gemini-(\d+(?:\.\d+)?)", n)
+        return float(m.group(1)) if m else 0.0
+
+    ok = [n.split("/")[-1] for n in names if "flash" in n and not any(k in n for k in SKIP)]
+    return max(ok, key=ver) if ok else None
+
+
+def resolve_model() -> str:
+    global _model_cache
+    if config.GEMINI_MODEL and config.GEMINI_MODEL != "auto":
+        return config.GEMINI_MODEL
+    if _model_cache is None:
+        names = []
+        for m in _get_client().models.list():
+            if "generateContent" in (getattr(m, "supported_actions", None) or []):
+                names.append(m.name)
+        _model_cache = pick_model(names) or "gemini-2.5-flash"
+        log.info("auto model=%s", _model_cache)
+    return _model_cache
+
+
 async def call_gemini(system: str, prompt: str, schema):
     from google.genai import types
 
+    model = await asyncio.to_thread(resolve_model)
+
     def _do():
         return _get_client().models.generate_content(
-            model=config.GEMINI_MODEL,
+            model=model,
             contents=prompt,
             config=types.GenerateContentConfig(
                 system_instruction=system,
@@ -60,11 +90,11 @@ async def call_gemini(system: str, prompt: str, schema):
         try:
             resp = await asyncio.wait_for(asyncio.to_thread(_do), 20)
             out = schema.model_validate_json(resp.text)
-            log.info("gemini ok model=%s ms=%d", config.GEMINI_MODEL, (time.time() - t) * 1000)
+            log.info("gemini ok model=%s ms=%d", model, (time.time() - t) * 1000)
             return out
         except Exception as e:  # noqa: BLE001
             last = e
-            log.warning("gemini fail attempt=%d model=%s err=%s", attempt + 1, config.GEMINI_MODEL, type(e).__name__)
+            log.warning("gemini fail attempt=%d model=%s err=%s", attempt + 1, model, type(e).__name__)
     raise ModelError(str(last))
 
 

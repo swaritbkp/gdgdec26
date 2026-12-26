@@ -1,1 +1,46 @@
-<html></html>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Whisker Pact</title><link rel="stylesheet" href="/static/app.css"></head>
+<body><main class="phone" id="app">
+<div class="brand"><span class="paw">🐾</span> <span id="appName">Whisker Pact</span></div>
+<p class="sub">Drop one kasam for 2027. First name only. Get paired with a stranger in this room.</p>
+<form id="f" autocomplete="off">
+  <label for="name">First name</label><input id="name" maxlength="20" required>
+  <label for="kasam">Your kasam</label><textarea id="kasam" maxlength="120" required></textarea>
+  <button class="cta" id="go" type="submit">Add me to the wall</button>
+  <div class="err" id="err"></div>
+</form>
+<div id="waiting" hidden class="card wait"><span class="dot"></span><b>You're on the wall.</b>
+  <p class="muted" id="mine" style="margin-top:8px"></p><p style="margin-top:10px">Keep this page open. When the host pacts the room, your screen turns your buddy's colour.</p></div>
+<p class="privacy">First name and kasam only. Wiped after the event.</p>
+</main>
+<div id="buddy" class="buddy" hidden></div>
+<script>
+const $=s=>document.querySelector(s);
+const tips=["Run 3 mornings a week","No phone after 10:30 pm","Read 12 books this year","Call my parents every Sunday","Sleep by 11 on weeknights"];
+let ti=0;$("#kasam").placeholder=tips[0];setInterval(()=>{ti=(ti+1)%tips.length;$("#kasam").placeholder=tips[ti]},2500);
+let id=localStorage.getItem("wp_id"),timer=null;
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+$("#f").onsubmit=async e=>{e.preventDefault();$("#err").textContent="";$("#go").disabled=true;
+  try{const r=await fetch("/api/join",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:$("#name").value,kasam:$("#kasam").value})});
+    const d=await r.json();if(!r.ok)throw new Error(d.detail||"Try again");id=d.id;localStorage.setItem("wp_id",id);start();}
+  catch(x){$("#err").textContent=x.message;$("#go").disabled=false}};
+function ics(name){const p=n=>String(n).padStart(2,"0"),d=new Date();d.setDate(d.getDate()+1);
+  const dt=`${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}T210000`,uid=Date.now()+"@whiskerpact";
+  const body=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Whisker Pact//EN","BEGIN:VEVENT","UID:"+uid,"DTSTAMP:"+new Date().toISOString().replace(/[-:]/g,"").split(".")[0]+"Z",
+   "DTSTART:"+dt,"DURATION:PT10M","RRULE:FREQ=DAILY;COUNT=7","SUMMARY:Check in with "+name+" (Whisker Pact)","BEGIN:VALARM","TRIGGER:PT0M","ACTION:DISPLAY","DESCRIPTION:Check in with "+name,"END:VALARM","END:VEVENT","END:VCALENDAR"].join("\r\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([body],{type:"text/calendar"}));a.download="whisker-pact.ics";a.click()}
+function show(m){const p=m.pact,b=$("#buddy"),names=p.buddies.map(x=>x.name).join(" & ");
+  b.style.background=p.color;b.style.color=p.text;
+  b.innerHTML=`<div class="hint">Turn your brightness up and hold your phone up</div><div class="code">${esc(p.code)}</div>
+  <div class="bname">${esc(names)}</div>${p.buddies.map(x=>`<div class="bk">“${esc(x.kasam)}”</div>`).join("")}
+  <div class="why">${esc(p.why)}</div><div class="step">Tonight: ${esc(p.shared_first_step)}</div>
+  <button id="cal">Add 7-day check-in</button><div class="hint">Swap numbers face to face now. We never store them.</div>`;
+  b.hidden=false;$("#cal").onclick=()=>ics(names);}
+async function poll(){if(document.visibilityState==="hidden")return;
+  try{const r=await fetch("/api/me?id="+encodeURIComponent(id));if(r.status===404){localStorage.removeItem("wp_id");location.reload();return}
+    const m=await r.json();$("#appName").textContent=m.app_name;document.title=m.app_name;
+    $("#mine").textContent=`${m.entry.name}: “${m.entry.kasam}”`;if(m.pact){show(m)}else{$("#buddy").hidden=true}}catch(e){}}
+function start(){$("#f").hidden=true;$("#waiting").hidden=false;poll();clearInterval(timer);timer=setInterval(poll,2000)}
+if(id)start();
+</script></body></html>

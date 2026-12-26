@@ -104,7 +104,8 @@ def require_host(key: str | None) -> None:
 
 @app.get("/healthz")
 def healthz():
-    return {"ok": True, "model": config.GEMINI_MODEL, "mock": config.mock(), "entries": len(ROOM["entries"])}
+    from app import gemini as g
+    return {"ok": True, "model": g._model_cache or config.GEMINI_MODEL, "mock": config.mock(), "entries": len(ROOM["entries"])}
 
 
 @app.post("/api/join")

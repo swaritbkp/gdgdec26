@@ -8,7 +8,7 @@ def _env(name: str, default: str = "") -> str:
 
 APP_NAME = _env("APP_NAME", "Whisker Pact")
 ROOM_NAME = _env("ROOM_NAME", "GDG Chandigarh")
-GEMINI_MODEL = _env("GEMINI_MODEL", "gemini-2.5-flash")
+GEMINI_MODEL = _env("GEMINI_MODEL", "auto")  # "auto" = pick newest stable flash model at first call
 HOST_KEY = _env("HOST_KEY")
 PUBLIC_URL = _env("PUBLIC_URL").rstrip("/")
 MAX_ENTRIES = 300
