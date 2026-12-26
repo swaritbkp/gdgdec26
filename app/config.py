@@ -27,3 +27,4 @@ PRICE_OUT_PER_M = float(_env("GEMINI_PRICE_OUT_PER_M", "2.50"))  # USD per 1M ou
 BREAKER_FAILS = 3
 BREAKER_COOLDOWN_S = 60.0
 PROMPT_VERSION = _env("PROMPT_VERSION", "v1")  # prompts/<version>/*.md; logged with every Gemini call
+PACT_TIMEOUT_S = float(os.getenv("PACT_TIMEOUT_S", "55"))

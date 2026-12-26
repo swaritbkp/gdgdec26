@@ -77,7 +77,8 @@ textarea{min-height:92px;resize:none}
 .host{position:fixed;right:16px;bottom:16px;display:flex;gap:8px;z-index:30}
 .host button{padding:10px 14px;background:#fff;color:var(--ink);font-size:16px;border:2px solid var(--line);font-weight:700}
 .host button.go{background:linear-gradient(90deg,var(--rose),#ff8a5c);color:#fff;border:0;font-weight:900}
-.pacting{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:64px;font-weight:900;background:#fff9f4e6;z-index:45}
+.pacting{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:64px;font-weight:900;background:#fff9f4e6;z-index:45;flex-direction:column;gap:12px}
+.pacting small{font-size:22px;font-weight:600;opacity:.7}
 /* features */
 .link{background:none;color:var(--rose);font-weight:800;padding:8px 0;font-size:16px}
 .suggest{background:#fff6d6;border:2px dashed var(--gold);border-radius:14px;padding:12px;margin-top:10px;font-size:16px}

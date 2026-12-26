@@ -78,7 +78,7 @@ def breaker_open() -> bool:
     return time.time() < _breaker["open_until"]
 
 
-async def call_gemini(system: str, prompt: str, schema):
+async def call_gemini(system: str, prompt: str, schema, timeout_s: float = 20, attempts: int = 2):
     from google.genai import types
 
     from app.obs import METRICS, jlog
@@ -102,10 +102,10 @@ async def call_gemini(system: str, prompt: str, schema):
         )
 
     last = None
-    for attempt in range(2):
+    for attempt in range(attempts):
         t = time.time()
         try:
-            resp = await asyncio.wait_for(asyncio.to_thread(_do), 20)
+            resp = await asyncio.wait_for(asyncio.to_thread(_do), timeout_s)
             out = schema.model_validate_json(resp.text)
             ms = (time.time() - t) * 1000
             um = getattr(resp, "usage_metadata", None)
@@ -175,7 +175,9 @@ async def make_pact(entries: list[dict]) -> PactResult:
         tag = e.get("tag") or {}
         rows.append({"id": e["id"], "label": tag.get("short_label") or e["kasam"], "theme": tag.get("theme"),
                      "gives": tag.get("gives", ""), "needs": tag.get("needs", "")})
-    out = await call_gemini(system, "Entries:\n" + json.dumps(rows, ensure_ascii=False), PactResult)
+    # Pairing a whole room takes the model ~20 s; give it room, and fall back to the matcher rather than retry.
+    out = await call_gemini(system, "Entries:\n" + json.dumps(rows, ensure_ascii=False), PactResult,
+                            timeout_s=config.PACT_TIMEOUT_S, attempts=1)
     from app.agents import unsafe_output
     from app.obs import METRICS
 
@@ -224,7 +226,7 @@ async def plan(kasam: str):
         return Plan(days=days, if_then="If I finish dinner, then I start my kasam for 2 minutes")
     prompt = ("Make a 7-day starter plan for this resolution: exactly 7 steps, one per day, each 12 words or fewer, "
               "starting tiny (2 minutes) and building up. Also one if_then line: 'If <daily cue>, then I <tiny action>'.\nKasam: " + kasam)
-    out = await call_gemini(_coach_system(), prompt, Plan)
+    out = await call_gemini(_coach_system(), prompt, Plan, timeout_s=40, attempts=1)
     from app.agents import unsafe_output
 
     if unsafe_output(" ".join(out.days) + " " + out.if_then):
