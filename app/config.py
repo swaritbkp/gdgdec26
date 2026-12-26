@@ -10,7 +10,8 @@ APP_NAME = _env("APP_NAME", "Whisker Pact")
 ROOM_NAME = _env("ROOM_NAME", "GDG Chandigarh")
 GEMINI_MODEL = _env("GEMINI_MODEL", "auto")  # "auto" = pick newest stable flash model at first call
 HOST_KEY = _env("HOST_KEY")
-PUBLIC_URL = _env("PUBLIC_URL").rstrip("/")
+_pu = _env("PUBLIC_URL").rstrip("/")
+PUBLIC_URL = _pu if "." in _pu.split("//")[-1] else ""  # ignore unresolved references like "https://"
 MAX_ENTRIES = 300
 TAG_INTERVAL_S = 4.0
 TAG_BATCH = 25

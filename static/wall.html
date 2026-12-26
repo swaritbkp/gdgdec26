@@ -1,31 +1,42 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Whisker Pact wall</title><link rel="stylesheet" href="/static/app.css"></head>
+<title>Whisker Pact wall</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐾</text></svg>">
+<link rel="stylesheet" href="/static/app.css"></head>
 <body><div class="wall">
 <section class="left"><h1>🐾 <span id="appName">Whisker Pact</span></h1><div class="tag">Two strangers, one pact.</div>
 <div class="qr"><img src="/api/qr.svg" alt="Scan to join"></div><div class="url" id="url"></div>
-<div class="count"><span id="count">0</span><small id="arriving">kasams</small></div></section>
+<div class="count"><span id="count">0</span><small id="arriving">kasams</small></div><div class="room" id="room"></div></section>
 <section class="right" id="right"></section></div>
 <div class="host" id="host" hidden><button class="go" id="bPact">Pact the room</button><button id="bSeed">Seed 12</button><button id="bReset">Reset</button></div>
 <div class="pacting" id="pacting" hidden>🐾 Pairing the room…</div>
+<div class="toast" id="toast" hidden></div>
 <script>
 const $=s=>document.querySelector(s),TH=["Body","Mind","Focus","Sleep","Food","Money","People","Craft"];
 const q=new URLSearchParams(location.search);if(q.get("host")){sessionStorage.setItem("wp_host",q.get("host"));history.replaceState(null,"",location.pathname)}
 const KEY=sessionStorage.getItem("wp_host");if(KEY)$("#host").hidden=false;
-function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,3500)}
 fetch("/api/join-url").then(r=>r.json()).then(d=>$("#url").textContent=d.url.replace(/^https?:\/\//,"").replace(/\/$/,""));
-let v=0;
-function render(s){$("#appName").textContent=s.app_name;document.title=s.app_name+" wall";$("#count").textContent=s.count;
-  $("#arriving").textContent=s.arriving?`kasams · +${s.arriving} arriving`:"kasams";$("#pacting").hidden=!s.pacting;
-  if(s.pairs){$("#right").innerHTML=(s.insight?`<div class="insight">${esc(s.insight)}</div>`:"")+`<div class="pairs">`+
-    s.pairs.map(p=>`<div class="pt" style="background:${p.color};color:${p.text}"><div class="pc">🐾 ${esc(p.code)}</div><div class="pn">${p.names.map(esc).join(" + ")}</div><div>${p.labels.map(esc).join(" · ")}</div><div style="margin-top:6px;font-weight:700">${esc(p.shared_first_step)}</div></div>`).join("")+`</div>`;return}
+let v=0,shownCount=0,pairsShown=false;
+function animateCount(to){const from=shownCount;shownCount=to;const t0=performance.now();
+  (function step(t){const k=Math.min(1,(t-t0)/500);$("#count").textContent=Math.round(from+(to-from)*k);if(k<1)requestAnimationFrame(step)})(t0)}
+function render(s){$("#appName").textContent=s.app_name;document.title=s.app_name+" wall";$("#room").textContent=s.name;animateCount(s.count);
+  $("#arriving").textContent=s.arriving?`kasams · +${s.arriving} arriving`:(s.count===1?"kasam":"kasams");$("#pacting").hidden=!s.pacting;
+  if(s.pairs){const fresh=!pairsShown;pairsShown=true;
+    $("#right").innerHTML=(s.insight?`<div class="insight">${esc(s.insight)}</div>`:"")+`<div class="pairs">`+
+    s.pairs.map((p,i)=>`<div class="pt" style="background:${p.color};color:${p.text};animation-delay:${fresh?i*90:0}ms"><div class="pc">🐾 ${esc(p.code)}</div><div class="pn">${p.names.map(esc).join(" + ")}</div><div>${p.labels.map(esc).join(" · ")}</div><div style="margin-top:6px;font-weight:700">${esc(p.shared_first_step)}</div></div>`).join("")+`</div>`;return}
+  pairsShown=false;
+  if(!s.cards.length){$("#right").innerHTML=`<div class="empty"><div class="big">🐈</div><h2>${s.count?"Sorting the first kasams…":"Be the first kasam"}</h2><p>Scan the QR. First name and one resolution for 2027.</p></div>`;return}
   const by={};TH.forEach(t=>by[t]=[]);s.cards.forEach(c=>(by[c.theme]||by.Mind).push(c));
-  const shown=TH.filter(t=>by[t].length).slice(0,8);const cols=shown.length?shown:TH.slice(0,4);
-  $("#right").innerHTML=`<div class="cols" style="grid-template-columns:repeat(${Math.min(4,cols.length)},1fr)">`+cols.map(t=>`<div class="col"><h3>${t}</h3>`+
-    by[t].slice(-6).reverse().map(c=>`<div class="kc">${esc(c.short_label)}<b>${esc(c.name)}</b></div>`).join("")+`</div>`).join("")+`</div>`}
-async function poll(){try{const s=await (await fetch("/api/state?v="+v)).json();if(s.changed){v=s.v;render(s)}}catch(e){}}
-async function host(path,label){const b=event.target;b.disabled=true;try{const r=await fetch(path,{method:"POST",headers:{"X-Host-Key":KEY}});if(!r.ok){const d=await r.json();alert(d.detail||label+" failed")}}finally{b.disabled=false;v=0;poll()}}
-$("#bPact").onclick=()=>host("/api/pact","Pact");$("#bSeed").onclick=()=>host("/api/seed","Seed");
-$("#bReset").onclick=()=>{if(confirm("Reset the room? Everyone's entries are wiped."))host("/api/reset","Reset")};
+  const cols=TH.filter(t=>by[t].length).slice(0,8),per=cols.length>4?3:6;
+  $("#right").innerHTML=`<div class="cols" style="grid-template-columns:repeat(${Math.min(4,cols.length)},1fr)">`+cols.map(t=>`<div class="col"><h3>${t} <span class="muted">${by[t].length}</span></h3>`+
+    by[t].slice(-per).reverse().map(c=>`<div class="kc">${esc(c.short_label)}<b>${esc(c.name)}</b></div>`).join("")+`</div>`).join("")+`</div>`}
+async function poll(){try{const s=await (await fetch("/api/state?v="+v,{cache:"no-store"})).json();if(s.changed){v=s.v;render(s)}}catch(e){}}
+async function host(btn,path,label){btn.disabled=true;try{const r=await fetch(path,{method:"POST",headers:{"X-Host-Key":KEY}});const d=await r.json().catch(()=>({}));
+  if(!r.ok)toast(d.detail||label+" failed");else if(d.source==="fallback")toast("Paired with the backup matcher");else if(d.seeded)toast("Added "+d.seeded+" demo kasams")}
+  catch(e){toast("No connection")}finally{btn.disabled=false;v=0;poll()}}
+$("#bPact").onclick=e=>host(e.target,"/api/pact","Pact");$("#bSeed").onclick=e=>host(e.target,"/api/seed","Seed");
+$("#bReset").onclick=e=>{if(confirm("Reset the room? Everyone's entries are wiped."))host(e.target,"/api/reset","Reset")};
 poll();setInterval(poll,2000);
 </script></body></html>
