@@ -213,3 +213,9 @@ def test_circuit_breaker_opens():
     with pytest.raises(gemini.ModelError):
         asyncio.run(gemini.call_gemini("s", "p", object))
     gemini._breaker.update(fails=0, open_until=0.0)
+
+
+def test_bilota_credit_on_pages(client):
+    for path in ("/", "/wall"):
+        body = client.get(path).text
+        assert "Team Bilota AI" in body and "© 2026 Bilota AI" in body

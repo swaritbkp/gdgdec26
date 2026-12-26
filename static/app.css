@@ -106,3 +106,6 @@ textarea{min-height:92px;resize:none}
 .stats table{border-collapse:collapse;margin-top:6px;width:100%}
 .stats td{padding:3px 6px;border-bottom:1px solid #f4e4ec}
 .stats td:last-child{text-align:right;font-weight:800}
+
+.credit{margin-top:auto;padding-top:14px;text-align:center;font-size:.8rem;opacity:.75;letter-spacing:.02em}
+.credit b{font-weight:700}

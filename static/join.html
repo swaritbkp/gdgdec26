@@ -8,6 +8,7 @@
 <div class="brand"><span class="paw">🐱</span> <span id="appName">Whisker Pact</span> <span>🌸</span></div>
 <span class="ny">✨ New Year 2027 pact ✨</span>
 <p class="sub">Drop one kasam for 2027. First name only. A stranger in this room becomes your buddy for 7 days.</p>
+<div class="card" id="round" hidden><b>🌸 A new round has started.</b><p style="margin-top:6px">Add your kasam again to join this round.</p><button type="button" class="link" id="lastPlan" hidden>Open my plan from the last round</button></div>
 <form id="f" autocomplete="off" novalidate>
   <label for="name">First name</label><input id="name" maxlength="20" autocapitalize="words" enterkeyhint="next">
   <label for="kasam">Your kasam</label>
@@ -35,6 +36,7 @@
   <p class="mini">Your plan and streak stay on this phone only.</p>
 </section>
 <p class="privacy">First name and kasam only. No email, no phone, no login. Wiped after the event.</p>
+<footer class="credit">Made with 🐾 by <b>Team Bilota AI</b> · © 2026 Bilota AI</footer>
 </main>
 <div id="buddy" class="buddy" hidden></div>
 <script>
@@ -130,14 +132,17 @@ $("#pCard").onclick=shareCard;$("#pColour").onclick=()=>{const p=LS.get("wp_pact
 /* polling */
 async function poll(){if(document.visibilityState==="hidden")return;
   try{const r=await fetch("/api/me?id="+encodeURIComponent(id),{cache:"no-store"});$("#off").hidden=true;
-    if(r.status===404){clearInterval(timer);if(LS.get("wp_pact")||LS.get("wp_plan")){if($("#planView").hidden)openPlan()}else{localStorage.removeItem("wp_id");location.reload()}return}
+    if(r.status===404){clearInterval(timer);localStorage.removeItem("wp_id");id=null;if($("#planView").hidden)newRound();return}
     const m=await r.json();$("#appName").textContent=m.app_name;document.title=m.app_name;LS.set("wp_me",m.entry);
     $("#mine").textContent=`${m.entry.name}: “${m.entry.kasam}”`;
     if(m.hidden){clearInterval(timer);$("#waiting").innerHTML=`<div class="ok-tick">🙀</div><b>That one can't go on the wall.</b><p style="margin-top:8px">Our guardrails keep the wall to personal resolutions. Tap below to try another.</p><button class="cta" id="again">Write a new kasam</button>`;$("#again").onclick=()=>{localStorage.setItem("wp_id","");location.reload()};return}
     if(m.pact){LS.set("wp_pact",m.pact);const sig=JSON.stringify(m.pact);if(sig!==lastSig){lastSig=sig;if($("#planView").hidden){showPact(m.pact);navigator.vibrate&&navigator.vibrate([80,60,80])}}}
     else if(!LS.get("wp_pact")){$("#buddy").hidden=true;lastSig=null}}
   catch(e){$("#off").hidden=false}}
-function start(){$("#f").hidden=true;$("#waiting").hidden=false;poll();clearInterval(timer);timer=setInterval(poll,2000)}
+function newRound(){$("#buddy").hidden=true;$("#waiting").hidden=true;$("#planView").hidden=true;$("#f").hidden=false;$("#round").hidden=false;
+  const b=$("#go");b.textContent="Add me to the wall";lastSig=null;$("#lastPlan").hidden=!LS.get("wp_plan");check()}
+$("#lastPlan").onclick=()=>{$("#round").hidden=true;$("#f").hidden=true;openPlan()};
+function start(){$("#round").hidden=true;$("#f").hidden=true;$("#waiting").hidden=false;poll();clearInterval(timer);timer=setInterval(poll,2000)}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&id)poll()});
 if(id){start()}else check();
 </script></body></html>
