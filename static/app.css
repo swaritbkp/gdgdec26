@@ -77,3 +77,25 @@ textarea{min-height:92px;resize:none}
 .host button{padding:10px 14px;background:#fff;color:var(--ink);font-size:16px;border:2px solid var(--line);font-weight:700}
 .host button.go{background:linear-gradient(90deg,var(--rose),#ff8a5c);color:#fff;border:0;font-weight:900}
 .pacting{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:64px;font-weight:900;background:#fff9f4e6;z-index:45}
+/* features */
+.link{background:none;color:var(--rose);font-weight:800;padding:8px 0;font-size:16px}
+.suggest{background:#fff6d6;border:2px dashed var(--gold);border-radius:14px;padding:12px;margin-top:10px;font-size:16px}
+.suggest .s{font-weight:800;margin:4px 0}
+.suggest .acts{display:flex;gap:8px;margin-top:8px}
+.pill{padding:10px 14px;border-radius:999px;font-weight:800;font-size:15px;background:#fff;border:2px solid var(--line);color:var(--ink)}
+.pill.main{background:var(--rose);color:#fff;border:0}
+.buddy .acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.plan h2{font-size:26px;font-weight:900;margin-bottom:4px}
+.plan .ifthen{background:#e9fbf6;border-radius:14px;padding:12px;margin:12px 0;font-weight:700}
+.streak{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:900;margin:8px 0}
+.streak .n{font-size:40px;color:var(--rose)}
+.days{list-style:none;margin-top:8px}
+.days li{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:14px;margin-bottom:6px;background:#fff;border:2px solid var(--line);font-size:16px}
+.days li .d{font-weight:900;min-width:52px;color:var(--ink2)}
+.days li.today{border-color:var(--rose);box-shadow:0 0 0 4px #ff5d8f1f}
+.days li.done{background:#e9fbf6;border-color:#bdeee2}
+.days li.done .d::after{content:" ✅"}
+.bigbtn{width:100%;min-height:54px;margin-top:10px;font-weight:900;font-size:18px;background:#fff;border:2px solid var(--line);color:var(--ink)}
+.bigbtn.main{background:linear-gradient(90deg,var(--mint),#4fd1c5);color:#fff;border:0}
+.rescue{background:#fff6d6;border-radius:14px;padding:12px;margin-top:10px;font-weight:700}
+.mini{font-size:14px;color:var(--ink2);margin-top:6px}

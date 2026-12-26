@@ -144,3 +144,49 @@ async def make_pact(entries: list[dict]) -> PactResult:
         g.shared_first_step = _clip(g.shared_first_step, 110) or DEFAULT_STEP
     out.room_insight = _clip(out.room_insight, 100)
     return out
+
+
+# ---------- coach features (sharpen, plan, rescue) ----------
+def _coach_system() -> str:
+    return (PROMPTS / "coach_system.md").read_text()
+
+
+async def sharpen(kasam: str):
+    from app.models import Sharpen
+
+    if config.mock():
+        return Sharpen(sharper=_clip(f"{kasam.rstrip('.')}, 20 minutes, Mon to Fri", 110),
+                       why="A time and a frequency make it easy to know you did it")
+    prompt = ("Rewrite this resolution so it is specific: what, when, how often or how long, in 14 words or fewer. "
+              "Keep the person's intent and voice. Also give why (12 words or fewer).\nKasam: " + kasam)
+    out = await call_gemini(_coach_system(), prompt, Sharpen)
+    out.sharper, out.why = _clip(out.sharper, 110), _clip(out.why, 100)
+    return out
+
+
+async def plan(kasam: str):
+    from app.models import Plan
+
+    if config.mock():
+        days = ["Pick the exact time and place, and set an alarm", "Do a 2-minute version", "Do 5 minutes",
+                "Do it right after something you already do daily", "Do the full version once",
+                "Make it easy tomorrow: set things out tonight", "Do it and text your buddy how the week went"]
+        return Plan(days=days, if_then="If I finish dinner, then I start my kasam for 2 minutes")
+    prompt = ("Make a 7-day starter plan for this resolution: exactly 7 steps, one per day, each 12 words or fewer, "
+              "starting tiny (2 minutes) and building up. Also one if_then line: 'If <daily cue>, then I <tiny action>'.\nKasam: " + kasam)
+    out = await call_gemini(_coach_system(), prompt, Plan)
+    days = [_clip(d, 90) for d in out.days if d.strip()][:7]
+    if len(days) < 7:
+        raise ModelError("short plan")
+    return Plan(days=days, if_then=_clip(out.if_then, 110))
+
+
+async def rescue(kasam: str, step: str):
+    from app.models import Rescue
+
+    if config.mock():
+        return Rescue(mini="Do just 2 minutes of it right now, then tick it off. Never miss twice.")
+    prompt = ("The person missed today's step. Give a kind 2-minute version they can do right now, 20 words or fewer.\n"
+              f"Kasam: {kasam}\nToday's step: {step}")
+    out = await call_gemini(_coach_system(), prompt, Rescue)
+    return Rescue(mini=_clip(out.mini, 140))

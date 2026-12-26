@@ -51,3 +51,17 @@ class Group(BaseModel):
 class PactResult(BaseModel):
     groups: list[Group]
     room_insight: str = ""
+
+
+class Sharpen(BaseModel):
+    sharper: str
+    why: str
+
+
+class Plan(BaseModel):
+    days: list[str]
+    if_then: str
+
+
+class Rescue(BaseModel):
+    mini: str

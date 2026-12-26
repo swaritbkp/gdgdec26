@@ -12,13 +12,28 @@
   <label for="name">First name</label><input id="name" maxlength="20" autocapitalize="words" enterkeyhint="next">
   <label for="kasam">Your kasam</label>
   <div class="row"><textarea id="kasam" maxlength="120" enterkeyhint="done"></textarea><button type="button" class="mic" id="mic" hidden aria-label="Speak your kasam">🎙️</button></div>
-  <div class="counter" id="ctr">0/120</div>
+  <div class="row" style="justify-content:space-between"><button type="button" class="link" id="sharp">✨ Make it specific</button><div class="counter" id="ctr">0/120</div></div>
+  <div class="suggest" id="sug" hidden><div class="mini" id="sugWhy"></div><div class="s" id="sugTxt"></div><div class="acts"><button type="button" class="pill main" id="sugUse">Use this</button><button type="button" class="pill" id="sugKeep">Keep mine</button></div></div>
   <button class="cta" id="go" type="submit" disabled>Add me to the wall</button>
   <div class="err" id="err" role="alert"></div>
 </form>
 <div id="waiting" hidden class="card wait"><div class="ok-tick">😺🌼</div><b>You're on the wall.</b>
   <p class="muted" id="mine" style="margin-top:8px"></p>
   <p style="margin-top:12px"><span class="dot"></span>Keep this page open. When the host pacts the room, your screen turns your buddy's colour.</p></div>
+<section class="plan" id="planView" hidden>
+  <h2>🌸 My 7-day plan</h2><div class="muted" id="pMine"></div>
+  <div class="ifthen" id="pIf"></div>
+  <div class="streak"><span class="n" id="pStreak">0</span><span>day streak 🐱</span></div>
+  <ul class="days" id="pDays"></ul>
+  <button class="bigbtn main" id="pDone">Done today ✅</button>
+  <button class="bigbtn" id="pTell">💌 Tell my buddy</button>
+  <button class="bigbtn" id="pMiss">Missed today? Get a 2-minute version</button>
+  <div class="rescue" id="pRescue" hidden></div>
+  <button class="bigbtn" id="pIcs">📅 Add all 7 days to my calendar</button>
+  <button class="bigbtn" id="pCard">🖼️ Share our pact card</button>
+  <button class="bigbtn" id="pColour">🎨 Show my colour again</button>
+  <p class="mini">Your plan and streak stay on this phone only.</p>
+</section>
 <p class="privacy">First name and kasam only. No email, no phone, no login. Wiped after the event.</p>
 </main>
 <div id="buddy" class="buddy" hidden></div>
@@ -26,42 +41,102 @@
 const $=s=>document.querySelector(s);
 const tips=["Run 3 mornings a week","No phone after 10:30 pm","Read 12 books this year","Call my parents every Sunday","Sleep by 11 on weeknights"];
 let ti=0;$("#kasam").placeholder=tips[0];setInterval(()=>{ti=(ti+1)%tips.length;$("#kasam").placeholder=tips[ti]},2500);
-let id=localStorage.getItem("wp_id"),timer=null,lastCode=null;
+const LS={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set:(k,v)=>localStorage.setItem(k,JSON.stringify(v))};
+let id=localStorage.getItem("wp_id"),timer=null,lastSig=null;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const BAD=/\S+@\S+|\+?\d[\d\s-]{7,}|https?:\/\/|www\./i;
+const post=(u,b)=>fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}).then(async r=>{const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.detail||"Try again");return d});
+const day=(d=new Date())=>d.toISOString().slice(0,10);
 function check(){const n=$("#name").value.trim(),k=$("#kasam").value.trim();$("#ctr").textContent=k.length+"/120";
   let msg="";if(BAD.test(n)||BAD.test(k))msg="No emails, phone numbers or links please";
-  $("#err").textContent=msg;$("#go").disabled=!(n.length>=1&&k.length>=3&&!msg);}
-$("#name").oninput=check;$("#kasam").oninput=check;
+  $("#err").textContent=msg;$("#go").disabled=!(n.length>=1&&k.length>=3&&!msg);$("#sharp").disabled=k.length<3;}
+$("#name").oninput=check;$("#kasam").oninput=()=>{$("#sug").hidden=true;check()};
 $("#name").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();$("#kasam").focus()}};
+/* 1. sharpen */
+$("#sharp").onclick=async()=>{const k=$("#kasam").value.trim();if(k.length<3)return;const b=$("#sharp");b.disabled=true;b.textContent="✨ Thinking…";
+  try{const d=await post("/api/sharpen",{kasam:k});$("#sugTxt").textContent=d.sharper;$("#sugWhy").textContent=d.why;$("#sug").hidden=false}
+  catch(e){$("#err").textContent=e.message}finally{b.disabled=false;b.textContent="✨ Make it specific"}};
+$("#sugUse").onclick=()=>{$("#kasam").value=$("#sugTxt").textContent.slice(0,120);$("#sug").hidden=true;check()};
+$("#sugKeep").onclick=()=>{$("#sug").hidden=true};
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 if(SR){const mic=$("#mic");mic.hidden=false;mic.onclick=()=>{const r=new SR();r.lang="en-IN";r.interimResults=false;mic.classList.add("on");
   r.onresult=e=>{$("#kasam").value=e.results[0][0].transcript.slice(0,120);check()};r.onend=()=>mic.classList.remove("on");r.onerror=()=>mic.classList.remove("on");r.start()}}
 $("#f").onsubmit=async e=>{e.preventDefault();if($("#go").disabled)return;$("#err").textContent="";const b=$("#go");b.disabled=true;b.innerHTML='<span class="spin"></span>Adding you…';
-  try{const r=await fetch("/api/join",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:$("#name").value,kasam:$("#kasam").value})});
-    const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.detail||"Couldn't add you. Try again.");
-    id=d.id;localStorage.setItem("wp_id",id);navigator.vibrate&&navigator.vibrate(30);start();}
+  try{const d=await post("/api/join",{name:$("#name").value,kasam:$("#kasam").value});
+    id=d.id;localStorage.setItem("wp_id",id);["wp_pact","wp_plan","wp_start","wp_done"].forEach(k=>localStorage.removeItem(k));
+    navigator.vibrate&&navigator.vibrate(30);start();}
   catch(x){$("#err").textContent=x.message==="Failed to fetch"?"No connection. Try again.":x.message;b.disabled=false;b.textContent="Add me to the wall"}};
-function ics(name){const p=n=>String(n).padStart(2,"0"),d=new Date();d.setDate(d.getDate()+1);
-  const dt=`${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}T210000`;
-  const body=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Whisker Pact//EN","BEGIN:VEVENT","UID:"+Date.now()+"@whiskerpact","DTSTAMP:"+new Date().toISOString().replace(/[-:]/g,"").split(".")[0]+"Z",
-   "DTSTART:"+dt,"DURATION:PT10M","RRULE:FREQ=DAILY;COUNT=7","SUMMARY:Check in with "+name+" (Whisker Pact)","BEGIN:VALARM","TRIGGER:PT0M","ACTION:DISPLAY","DESCRIPTION:Check in with "+name,"END:VALARM","END:VEVENT","END:VCALENDAR"].join("\r\n");
-  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([body],{type:"text/calendar"}));a.download="whisker-pact-checkin.ics";a.click()}
-function show(m){const p=m.pact,b=$("#buddy"),names=p.buddies.map(x=>x.name).join(" & ")||"the host";
-  const sig=p.code+names+p.why;if(sig===lastCode)return;lastCode=sig;
+/* pact screen */
+function buddyNames(p){return p.buddies.map(x=>x.name).join(" & ")||"your buddy"}
+function showPact(p){const b=$("#buddy"),names=buddyNames(p);
   b.style.background=p.color;b.style.color=p.text;
   b.innerHTML=`<div class="hint">Brightness up. Hold your phone up. Find your colour.</div><div class="code">🐾 ${esc(p.code)}</div>
   <div class="bname">${esc(names)}</div>${p.buddies.map(x=>`<div class="bk">“${esc(x.kasam)}”</div>`).join("")}
   <div class="why">${esc(p.why)}</div><div class="step">Tonight: ${esc(p.shared_first_step)}</div>
-  <button id="cal">Add 7-day check-in</button><div class="hint">Swap numbers face to face now. We never store them.</div>`;
-  b.hidden=false;navigator.vibrate&&navigator.vibrate([80,60,80]);$("#cal").onclick=()=>ics(names);}
+  <div class="acts"><button id="bPlan">🌸 My 7-day plan</button><button id="bCard">🖼️ Share pact card</button></div>
+  <div class="hint">Swap numbers face to face now. We never store them.</div>`;
+  b.hidden=false;$("#bPlan").onclick=openPlan;$("#bCard").onclick=shareCard;}
+/* 2/3. plan + streak */
+async function openPlan(){$("#buddy").hidden=true;$("#waiting").hidden=true;$("#f").hidden=true;$("#planView").hidden=false;
+  let plan=LS.get("wp_plan");
+  if(!plan){$("#pDays").innerHTML='<li><span class="spin" style="border-top-color:#ff5d8f"></span>Making your plan…</li>';
+    try{plan=await post("/api/plan",{id});LS.set("wp_plan",plan);if(!localStorage.getItem("wp_start"))LS.set("wp_start",day())}
+    catch(e){$("#pDays").innerHTML=`<li>${esc(e.message)}</li>`;return}}
+  renderPlan();}
+function dayIndex(){const s=LS.get("wp_start")||day();return Math.max(0,Math.min(6,Math.floor((new Date(day())-new Date(s))/864e5)))}
+function streak(){const done=new Set(LS.get("wp_done")||[]);let n=0,d=new Date();if(!done.has(day(d)))d.setDate(d.getDate()-1);
+  while(done.has(day(d))){n++;d.setDate(d.getDate()-1)}return n}
+function renderPlan(){const plan=LS.get("wp_plan"),pact=LS.get("wp_pact"),me=LS.get("wp_me")||{};if(!plan)return;
+  const s=LS.get("wp_start")||day(),done=new Set(LS.get("wp_done")||[]),ti=dayIndex();
+  $("#pMine").textContent=me.kasam?`Your kasam: “${me.kasam}”`+(pact?` · Buddy: ${buddyNames(pact)}`:""):"";
+  $("#pIf").textContent=plan.if_then;$("#pStreak").textContent=streak();
+  $("#pDays").innerHTML=plan.days.map((t,i)=>{const d=new Date(s);d.setDate(d.getDate()+i);const k=day(d);
+    return `<li class="${done.has(k)?"done":""} ${i===ti?"today":""}"><span class="d">Day ${i+1}</span><span>${esc(t)}</span></li>`}).join("");
+  const today=done.has(day());$("#pDone").textContent=today?"Done today ✅ (tap to undo)":"Done today ✅";
+  $("#pColour").hidden=!pact;$("#pCard").hidden=!pact;$("#pTell").hidden=!pact;}
+$("#pDone").onclick=()=>{const d=new Set(LS.get("wp_done")||[]),k=day();d.has(k)?d.delete(k):d.add(k);LS.set("wp_done",[...d]);navigator.vibrate&&navigator.vibrate(40);renderPlan()};
+/* 4. tell my buddy */
+async function shareText(text){if(navigator.share){try{await navigator.share({text});return}catch(e){if(e.name==="AbortError")return}}
+  location.href="https://wa.me/?text="+encodeURIComponent(text)}
+$("#pTell").onclick=()=>{const pact=LS.get("wp_pact"),plan=LS.get("wp_plan"),i=dayIndex(),done=(LS.get("wp_done")||[]).includes(day());
+  const name=pact?buddyNames(pact):"buddy";
+  shareText(done?`🐱 Whisker Pact, day ${i+1} done ✅ (${streak()}-day streak). Your turn, ${name}! 🌸`:`🐱 Whisker Pact check-in, day ${i+1}: today is “${plan.days[i]}”. Doing it tonight. You in, ${name}? 🌼`)};
+/* 5. rescue */
+$("#pMiss").onclick=async()=>{const plan=LS.get("wp_plan"),me=LS.get("wp_me")||{},b=$("#pMiss");b.disabled=true;
+  try{const d=await post("/api/rescue",{kasam:me.kasam||"my kasam",step:plan.days[dayIndex()]});$("#pRescue").textContent="🌼 "+d.mini;$("#pRescue").hidden=false}
+  catch(e){$("#pRescue").textContent="Do just 2 minutes of it now. Never miss twice.";$("#pRescue").hidden=false}finally{b.disabled=false}};
+$("#pIcs").onclick=()=>{const plan=LS.get("wp_plan"),pact=LS.get("wp_pact"),s=new Date(LS.get("wp_start")||day());
+  const p=n=>String(n).padStart(2,"0"),stamp=new Date().toISOString().replace(/[-:]/g,"").split(".")[0]+"Z",L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Whisker Pact//EN"];
+  plan.days.forEach((t,i)=>{const d=new Date(s);d.setDate(d.getDate()+i);const dt=`${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}T210000`;
+    L.push("BEGIN:VEVENT","UID:"+Date.now()+"-"+i+"@whiskerpact","DTSTAMP:"+stamp,"DTSTART:"+dt,"DURATION:PT15M",
+      "SUMMARY:Day "+(i+1)+": "+t.replace(/[,;]/g," "),"DESCRIPTION:"+(pact?"Check in with "+buddyNames(pact)+". ":"")+plan.if_then.replace(/[,;]/g," "),
+      "BEGIN:VALARM","TRIGGER:PT0M","ACTION:DISPLAY","DESCRIPTION:Whisker Pact day "+(i+1),"END:VALARM","END:VEVENT")});
+  L.push("END:VCALENDAR");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([L.join("\r\n")],{type:"text/calendar"}));a.download="whisker-pact-7-days.ics";a.click()};
+/* pact card image */
+function wrap(ctx,text,x,y,maxW,lh){const w=String(text).split(" ");let line="";for(const word of w){const t=line?line+" "+word:word;if(ctx.measureText(t).width>maxW&&line){ctx.fillText(line,x,y);y+=lh;line=word}else line=t}if(line)ctx.fillText(line,x,y);return y+lh}
+async function shareCard(){const pact=LS.get("wp_pact"),me=LS.get("wp_me")||{};if(!pact)return;
+  const c=document.createElement("canvas");c.width=1080;c.height=1350;const x=c.getContext("2d");
+  x.fillStyle=pact.color;x.fillRect(0,0,1080,1350);x.fillStyle="rgba(255,255,255,.18)";x.beginPath();x.arc(900,180,260,0,7);x.fill();x.beginPath();x.arc(160,1200,220,0,7);x.fill();
+  x.fillStyle=pact.text;x.textAlign="center";x.font="bold 64px system-ui";x.fillText("🐱 Whisker Pact 🌸",540,150);
+  x.font="bold 40px system-ui";x.fillText("✨ New Year 2027 ✨",540,220);x.font="900 220px system-ui";x.fillText(pact.code,540,500);
+  x.font="bold 64px system-ui";x.fillText((me.name||"Me")+" + "+buddyNames(pact),540,640);
+  x.font="44px system-ui";let y=wrap(x,"“"+(me.kasam||"")+"”",540,740,900,58);pact.buddies.forEach(b=>{y=wrap(x,"“"+b.kasam+"”",540,y+10,900,58)});
+  x.font="bold 44px system-ui";wrap(x,"Tonight: "+pact.shared_first_step,540,y+40,900,58);
+  x.font="36px system-ui";x.fillText("7 days. Two strangers, one pact. 🌼",540,1290);
+  const blob=await new Promise(r=>c.toBlob(r,"image/png"));const file=new File([blob],"whisker-pact.png",{type:"image/png"});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],text:"Our Whisker Pact 🐱🌸"});return}catch(e){if(e.name==="AbortError")return}}
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="whisker-pact.png";a.click()}
+$("#pCard").onclick=shareCard;$("#pColour").onclick=()=>{const p=LS.get("wp_pact");if(p){$("#planView").hidden=true;showPact(p)}};
+/* polling */
 async function poll(){if(document.visibilityState==="hidden")return;
   try{const r=await fetch("/api/me?id="+encodeURIComponent(id),{cache:"no-store"});$("#off").hidden=true;
-    if(r.status===404){localStorage.removeItem("wp_id");location.reload();return}
-    const m=await r.json();$("#appName").textContent=m.app_name;document.title=m.app_name;
-    $("#mine").textContent=`${m.entry.name}: “${m.entry.kasam}”`;if(m.pact){show(m)}else{$("#buddy").hidden=true;lastCode=null}}
+    if(r.status===404){clearInterval(timer);if(LS.get("wp_pact")||LS.get("wp_plan")){if($("#planView").hidden)openPlan()}else{localStorage.removeItem("wp_id");location.reload()}return}
+    const m=await r.json();$("#appName").textContent=m.app_name;document.title=m.app_name;LS.set("wp_me",m.entry);
+    $("#mine").textContent=`${m.entry.name}: “${m.entry.kasam}”`;
+    if(m.pact){LS.set("wp_pact",m.pact);const sig=JSON.stringify(m.pact);if(sig!==lastSig){lastSig=sig;if($("#planView").hidden){showPact(m.pact);navigator.vibrate&&navigator.vibrate([80,60,80])}}}
+    else if(!LS.get("wp_pact")){$("#buddy").hidden=true;lastSig=null}}
   catch(e){$("#off").hidden=false}}
 function start(){$("#f").hidden=true;$("#waiting").hidden=false;poll();clearInterval(timer);timer=setInterval(poll,2000)}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&id)poll()});
-if(id)start();else check();
+if(id){start()}else check();
 </script></body></html>

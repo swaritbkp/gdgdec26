@@ -16,11 +16,13 @@ import qrcode.image.svg
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
 from app import config
+from app import gemini as coach
 from app.gemini import ModelError, make_pact, tag_batch
 from app.matching import add_late, fallback_pairs, validate_pact
-from app.models import PALETTE, Group, JoinIn
+from app.models import PALETTE, Group, JoinIn, Plan, Rescue
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("whisker")
@@ -234,6 +236,66 @@ async def reset(x_host_key: str | None = Header(default=None)):
         reset_room()
         ROOM["version"] = v + 1
     return {"ok": True}
+
+
+class KasamIn(BaseModel):
+    kasam: str
+
+
+class PlanIn(BaseModel):
+    id: str
+
+
+class RescueIn(BaseModel):
+    kasam: str
+    step: str = ""
+
+
+def _clean_kasam(k: str) -> str:
+    k = " ".join(k.split())
+    if not 3 <= len(k) <= 120 or BAD.search(k):
+        raise HTTPException(400, "Kasam needs 3 to 120 characters, no contact details")
+    return k
+
+
+@app.post("/api/sharpen")
+async def sharpen_ep(body: KasamIn):
+    k = _clean_kasam(body.kasam)
+    try:
+        return (await coach.sharpen(k)).model_dump()
+    except ModelError:
+        raise HTTPException(503, "Coach is busy. Your kasam is fine as it is.") from None
+
+
+FALLBACK_PLAN = Plan(days=["Pick the exact time and place, and set an alarm", "Do a 2-minute version", "Do 5 minutes",
+                           "Do it right after something you already do daily", "Do the full version once",
+                           "Set things out tonight so tomorrow is easy", "Do it and text your buddy how the week went"],
+                     if_then="If I finish dinner, then I start my kasam for 2 minutes")
+
+
+@app.post("/api/plan")
+async def plan_ep(body: PlanIn):
+    e = ROOM["entries"].get(body.id)
+    if not e:
+        raise HTTPException(404, "Not in this room")
+    if e.get("plan"):
+        return e["plan"]
+    try:
+        p = (await coach.plan(e["kasam"])).model_dump()
+    except ModelError:
+        p = FALLBACK_PLAN.model_dump()
+    e["plan"] = p
+    return p
+
+
+@app.post("/api/rescue")
+async def rescue_ep(body: RescueIn):
+    k = _clean_kasam(body.kasam)
+    step = " ".join(body.step.split())[:120]
+    try:
+        return (await coach.rescue(k, step)).model_dump()
+    except ModelError:
+        return Rescue(mini="Do just 2 minutes of it right now, then tick it off. Never miss twice.").model_dump()
 
 
 @app.get("/")

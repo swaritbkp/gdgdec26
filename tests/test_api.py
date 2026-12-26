@@ -136,3 +136,33 @@ def test_hidden_overlays_never_block_clicks():
     from pathlib import Path
     css = Path("static/app.css").read_text()
     assert "[hidden]{display:none!important}" in css.replace(" ", "")
+
+
+def test_sharpen(client):
+    r = client.post("/api/sharpen", json={"kasam": "exercise more"}).json()
+    assert r["sharper"] and r["why"]
+    assert client.post("/api/sharpen", json={"kasam": "call 98765 43210"}).status_code == 400
+
+
+def test_plan_is_seven_days_and_cached(client):
+    a = join(client)
+    p = client.post("/api/plan", json={"id": a}).json()
+    assert len(p["days"]) == 7 and p["if_then"].startswith("If")
+    assert client.post("/api/plan", json={"id": a}).json() == p
+    assert client.post("/api/plan", json={"id": "nope"}).status_code == 404
+
+
+def test_plan_falls_back_when_model_fails(client, monkeypatch):
+    from app.gemini import ModelError
+
+    async def boom(k):
+        raise ModelError("x")
+
+    monkeypatch.setattr(main.coach, "plan", boom)
+    a = join(client)
+    assert len(client.post("/api/plan", json={"id": a}).json()["days"]) == 7
+
+
+def test_rescue(client):
+    r = client.post("/api/rescue", json={"kasam": "Read 10 pages", "step": "Do 5 minutes"}).json()
+    assert "2 minutes" in r["mini"]
