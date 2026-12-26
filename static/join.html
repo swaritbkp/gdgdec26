@@ -72,7 +72,7 @@ function showPact(p){const b=$("#buddy"),names=buddyNames(p);
   b.style.background=p.color;b.style.color=p.text;
   b.innerHTML=`<div class="hint">Brightness up. Hold your phone up. Find your colour.</div><div class="code">🐾 ${esc(p.code)}</div>
   <div class="bname">${esc(names)}</div>${p.buddies.map(x=>`<div class="bk">“${esc(x.kasam)}”</div>`).join("")}
-  <div class="why">${esc(p.why)}</div><div class="step">Tonight: ${esc(p.shared_first_step)}</div>
+  <div class="why">${esc(p.why)}</div><div class="step">Tonight: ${esc(String(p.shared_first_step).replace(/^tonight[,:]?\s*/i,""))}</div>
   <div class="acts"><button id="bPlan">🌸 My 7-day plan</button><button id="bCard">🖼️ Share pact card</button></div>
   <div class="hint">Swap numbers face to face now. We never store them.</div>`;
   b.hidden=false;$("#bPlan").onclick=openPlan;$("#bCard").onclick=shareCard;}

@@ -2,7 +2,7 @@
 from app.models import Group, PactResult
 
 DEFAULT_WHY = "Your kasams pull in the same direction from different ends"
-DEFAULT_STEP = "Tonight, text each other one line on how you did"
+DEFAULT_STEP = "Text each other one line on how you did"
 
 
 def _words(s: str) -> set[str]:
