@@ -200,7 +200,7 @@ async def pact(x_host_key: str | None = Header(default=None)):
         raise HTTPException(400, "Need at least 2 people")
     ids = [e["id"] for e in entries]
     t = time.time()
-    groups, insight, source = None, None, "gemini"
+    groups, insight, source = None, None, ("mock" if config.mock() else "gemini")
     try:
         res = await make_pact(entries)
         groups = validate_pact(res, ids)
